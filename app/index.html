@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Headroom for Google Cloud</title>
+<meta name="claude:search" content="Headroom is a phone-first cloud cost monitor showing this month's Google Cloud spend against a monthly budget. A soft rounded colour field fills with pastel bands, one per service or project, and the pale space above is the budget left. Below it are small daily bars, a month-end forecast and a cost breakdown. Drag across the days to read one, and move the budget to see the field change. A calm budget tracker and spend dashboard, on sample data until a billing export is connected, then live through the viewer's own BigQuery connection.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Outfit:wght@300&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="app">
+
+  <header class="top">
+    <span class="mark">Headroom</span>
+    <span class="tag" id="source-tag">Sample data</span>
+  </header>
+
+  <section class="hero" aria-labelledby="period">
+    <p class="eyebrow" id="period">This month</p>
+    <p class="figure" id="figure"><span class="cur" id="figure-cur">¥</span><span id="figure-num">0</span></p>
+    <div class="against">
+      <p>spent of <button type="button" class="budget-btn" id="budget-btn" aria-expanded="false" aria-controls="budget-panel"><span id="budget-label">¥0</span></button></p>
+      <p class="state" id="state" data-state="calm"><span class="state-mark" aria-hidden="true"></span><span id="state-label">On pace</span></p>
+    </div>
+    <div class="budget-panel" id="budget-panel" hidden>
+      <div class="budget-row">
+        <label for="budget-num">Monthly budget</label>
+        <input type="number" id="budget-num" inputmode="decimal" min="0" step="any" value="12000">
+      </div>
+      <input type="range" id="budget" min="500" max="20000" step="500" value="12000" aria-label="Monthly budget, slider">
+      <p class="hint">Slide or type to change it. It is remembered on this device.</p>
+    </div>
+  </section>
+
+  <figure class="field" id="field">
+    <div class="field-svg" id="field-svg"></div>
+    <figcaption class="caption" id="caption"></figcaption>
+  </figure>
+
+  <section class="days" aria-labelledby="days-title">
+    <div class="head">
+      <h2 id="days-title">Day by day</h2>
+      <p class="readout" id="readout" aria-live="polite"></p>
+    </div>
+    <div class="days-svg" id="days-svg"></div>
+    <div class="pair">
+      <div><p class="k">7-day average</p><p class="v" id="v-avg">¥0</p></div>
+      <div><p class="k">Room per day</p><p class="v" id="v-safe">¥0</p></div>
+    </div>
+    <p class="note" id="pace-note"></p>
+  </section>
+
+  <section class="breakdown" aria-labelledby="breakdown-title">
+    <div class="head">
+      <h2 id="breakdown-title">Where it went</h2>
+      <div class="seg" role="group" aria-label="Break down by">
+        <button type="button" id="by-service" aria-pressed="true">Services</button>
+        <button type="button" id="by-project" aria-pressed="false">Projects</button>
+      </div>
+    </div>
+    <ol class="rows" id="rows"></ol>
+  </section>
+
+  <footer class="foot">
+    <p id="foot-source">These numbers are made up for the preview. Real spend replaces them once a billing export is connected.</p>
+    <p>The forecast carries the last seven days' average to the end of the month.</p>
+    <div class="live">
+      <div class="project" id="project-row" hidden>
+        <label for="project-id">Google Cloud project that holds the billing export</label>
+        <input type="text" id="project-id" autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="project-id">
+      </div>
+      <button type="button" class="live-btn" id="live-btn">Load real spend</button>
+      <p class="live-msg" id="live-msg" aria-live="polite"></p>
+    </div>
+  </footer>
+
+</main>
+<script src="config.js"></script>
+<script src="data.js"></script>
+<script src="field.js"></script>
+<script src="live.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
