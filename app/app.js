@@ -272,7 +272,7 @@
   /* ---------- real spend ---------- */
   var LIVE_COPY = {
     not_set_up: "Real spend isn't set up for this page yet.",
-    no_connector: "Real spend can't load in this view. Open the page inside Claude, signed in as yourself.",
+    no_connector: "Real spend can't load here. For now it is read only when the page is opened inside Claude, signed in as yourself.",
     no_dataset: "BigQuery couldn't find the billing export data set yet. Once the export is switched on in Google Cloud, try again.",
     no_table: "The data set is there, but the export hasn't written its table yet. Google says the first data can take a few hours.",
     slow: "BigQuery is still working on it. Try again in a moment.",

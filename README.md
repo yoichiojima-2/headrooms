@@ -33,15 +33,20 @@ app/
   app.js       wiring: state, events, text
 terraform/
   main.tf      the BigQuery data set the billing export writes into
+.github/workflows/
+  pages.yml    publishes app/ to GitHub Pages
 ```
 
 No build step and no dependencies. The page is plain HTML, CSS and scripts.
 
 ## Running it
 
-The page is made to run as a Claude artifact, where the BigQuery connection is
-available to it. Opened anywhere else, for example from a local file server, it
-shows the sample data and says that real spend can't load in that view.
+Every push to `main` that touches `app/` publishes that folder to GitHub Pages
+(see `.github/workflows/pages.yml`). The public site shows the sample data.
+
+Real spend is read only when the page runs as a Claude artifact, where the
+viewer's BigQuery connection is available to it. Anywhere else, the public site
+included, the "Load real spend" button says so and the sample data stays.
 
 ## Notes
 
