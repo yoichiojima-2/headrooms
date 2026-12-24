@@ -4,3 +4,4 @@ terraform.tfvars
 *.tfstate.*
 .DS_Store
 node_modules/
+dist/

@@ -10,8 +10,8 @@ for the end of the month, and the list behind the bands.
 
 ## How it gets its numbers
 
-- **Sample data** by default, generated in `app/data.js`, so the page always
-  opens to something.
+- **Sample data** by default, generated in `src/data/sample.ts`, so the page
+  always opens to something.
 - **Real spend** from the Cloud Billing export in BigQuery (standard usage
   cost), read with the viewer's own sign-in and read-only `SELECT` queries.
   On the public site the viewer signs in to Google in the page and the browser
@@ -25,28 +25,62 @@ Setting up the export and the sign-in takes a few minutes: see
 
 ## Layout
 
+React and TypeScript, built with Vite. The page has no backend.
+
 ```
-app/
-  index.html   the page
-  style.css    the look: tokens at the top, light only
-  config.js    data set name, connector name, sign-in scope (no project or client id is stored here)
-  data.js      sample month, and the summary every view is drawn from
-  field.js     the two drawings (budget field, daily bars) as SVG
-  live.js      real spend: queries and the conversion to the same shape as sample data
-  auth.js      Google sign-in for the public site (token kept in memory only)
-  app.js       wiring: state, events, text
+index.html            the page shell: fonts, stylesheet, the root element
+src/
+  main.tsx            starts the page
+  App.tsx             the page, top to bottom
+  styles.css          the look: tokens at the top, light only
+  config.ts           data set name, connector name, sign-in scope (no project or client id)
+  types.ts            the shapes everything is built from: Month, Summary, Group
+  components/         one file per section of the page
+    Hero.tsx            spent, budget, state, and the budget panel
+    BudgetField.tsx     the colour field and the sentence under it
+    DayBars.tsx         a bar per day, with drag-to-read
+    Breakdown.tsx       the list by service or project
+    Source.tsx          the foot: where the numbers come from, sign-in
+  data/               numbers, with no React in them
+    sample.ts           the made-up month
+    summarize.ts        a month and a budget in, everything the screen shows out
+    format.ts           money and month names
+  live/               real spend
+    queries.ts          the two SELECTs
+    result.ts           BigQuery's answer, turned into the same Month as the sample
+    read.ts             find the export's table, then read the costs
+    claude.ts           the way in inside Claude: the BigQuery connector
+    bigquery.ts         the way in on the public site: BigQuery's API with a token
+    google.ts           Google sign-in (token kept in memory only)
+    errors.ts           every way it can fail, by name
+  state/
+    useHeadroom.ts      all of the page's state and actions, in one hook
+    settings.ts         what is remembered on the device
+    budget.ts           starting budget and slider range
+    messages.ts         the words for each failure
+  hooks/              small reusable hooks (count-up, fit text, width)
+  test/fakes.ts       stand-ins for Google, BigQuery and Claude, for the tests
 terraform/
-  main.tf      the BigQuery data set the billing export writes into
+  main.tf             the BigQuery data set the billing export writes into
 .github/workflows/
-  pages.yml    publishes app/ to GitHub Pages
+  pages.yml           tests, builds and publishes to GitHub Pages
 ```
 
-No build step and no dependencies. The page is plain HTML, CSS and scripts.
+Where to start reading: `src/App.tsx` for the page, `src/state/useHeadroom.ts`
+for what it does, `src/types.ts` for the data.
 
 ## Running it
 
-Every push to `main` that touches `app/` publishes that folder to GitHub Pages
-(see `.github/workflows/pages.yml`). The public site opens on the sample data.
+```sh
+npm install
+npm run dev      # the page on a local address, reloading as you edit
+npm test         # the tests, against stand-ins for Google, BigQuery and Claude
+npm run build    # type-checks, then writes the site to dist/
+```
+
+Every push to `main` that touches the page runs the tests, builds, and
+publishes `dist/` to GitHub Pages (see `.github/workflows/pages.yml`). The
+public site opens on the sample data.
 
 To see real spend there, press **Sign in to Google Cloud** at the foot of the
 page. It asks once for the project that holds the billing export and for an
@@ -54,8 +88,8 @@ OAuth client ID made for the site, then signs in with Google's pop-up and asks
 for one read-only permission. The access token stays in the page's memory and
 is gone when the page closes or on **Sign out**.
 
-When the page runs as a Claude artifact it skips all of that and reads through
-the viewer's BigQuery connection.
+The same build also runs as a Claude artifact. There it skips all of that and
+reads through the viewer's BigQuery connection.
 
 ## Notes
 
