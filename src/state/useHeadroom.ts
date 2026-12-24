@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { config, SAMPLE_BUDGET } from "../config";
 import { sampleMonth } from "../data/sample";
 import { summarize } from "../data/summarize";
@@ -64,6 +64,8 @@ export function useHeadroom(restored?: unknown): Headroom {
   const [setupAsked, setSetupAsked] = useState(false);
   const [message, setMessage, latestMessage] = useLatest("");
   const [busy, setBusy] = useState(false);
+  /** Goes up with every load and every sign-out. An answer to an older request is dropped. */
+  const request = useRef(0);
 
   const update = useCallback(
     (change: Partial<Settings>) => {
@@ -89,22 +91,26 @@ export function useHeadroom(restored?: unknown): Headroom {
   /** With a token: BigQuery's own API (the public site). Without: the connector in Claude. */
   const load = useCallback(
     async (quiet: boolean, token?: string) => {
+      const mine = ++request.current;
+      const outdated = () => mine !== request.current;
       setBusy(true);
       setMessage(quiet ? "" : TEXT.reading);
       const where = { projectId: latestSettings().project, datasetId: config.datasetId };
       try {
         const answer = token ? await loadWithToken(where, token) : await loadThroughClaude(where, config.connector);
+        if (outdated()) return;
         /* An export with no rows yet names no currency. Keep the one last seen (or the
            one on screen), so a saved budget is never replaced by a guess. */
         const currency = answer.currency ?? (latestSettings().liveCurrency || latestMonth().currency);
         show({ ...answer, currency }, { live: true, liveCurrency: answer.currency ?? latestSettings().liveCurrency });
         setMessage(answer.empty ? TEXT.emptyExport : "");
       } catch (error) {
+        if (outdated()) return;
         if (error instanceof LiveError && error.kind === "signed_out") forgetToken();
         const text = liveErrorText(error);
         setMessage(quiet && latestMonth().sample ? TEXT.sampleInstead + text : text);
       } finally {
-        setBusy(false);
+        if (!outdated()) setBusy(false);
       }
     },
     [latestMonth, latestSettings, setMessage, show],
@@ -191,8 +197,11 @@ export function useHeadroom(restored?: unknown): Headroom {
 
       /* signIn must be called here, inside the press, or the browser blocks Google's window. */
       if (!isSignedIn()) setMessage(TEXT.finishInWindow);
+      const asked = request.current;
       signIn(known.client, config.scope).then(
-        (token) => load(false, token),
+        (token) => {
+          if (asked === request.current) void load(false, token);
+        },
         (error: unknown) => {
           if (error instanceof SignInError && error.kind === "replaced") return;
           setMessage(signInErrorText(error));
@@ -204,6 +213,8 @@ export function useHeadroom(restored?: unknown): Headroom {
   );
 
   const signOut = useCallback(() => {
+    request.current++; // whatever is still on its way no longer counts
+    setBusy(false);
     googleSignOut();
     show(sampleMonth(), { live: false });
     setMessage(TEXT.signedOut);

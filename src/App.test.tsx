@@ -284,7 +284,7 @@ describe("the public site: what BigQuery can answer", () => {
     fakeGoogle();
     const calls = fakeBigQuery((call) => {
       if (call.method === "GET") return ok(oneMoreRow("JPY"));
-      return ok(isTableQuery(call.body!.query) ? tableAnswer() : costAnswer("JPY", { pageToken: "next+page/1" }));
+      return ok(isTableQuery(call.body!.query) ? tableAnswer() : costAnswer("JPY", { totalRows: "4", pageToken: "next+page/1" }));
     });
     remember({ project: PROJECT, client: CLIENT });
     render(<App />);
@@ -293,6 +293,48 @@ describe("the public site: what BigQuery can answer", () => {
     await live();
     expect(text("figure")).toBe("¥314");
     expect(calls[2].path).toBe(`/projects/${PROJECT}/queries/job-2?maxResults=5000&pageToken=next%2Bpage%2F1&location=US`);
+  });
+
+  /* From a review note on the repository: part of a month must never be shown as the whole. */
+  it("refuses an answer it could not read to the end", async () => {
+    fakeGoogle();
+    const calls = fakeBigQuery((call) => {
+      if (call.method === "GET") return ok({ ...oneMoreRow("JPY"), pageToken: "and-more" });
+      return ok(isTableQuery(call.body!.query) ? tableAnswer() : costAnswer("JPY", { pageToken: "more" }));
+    });
+    remember({ project: PROJECT, client: CLIENT });
+    render(<App />);
+
+    press();
+    await waitFor(() => expect(message()).toMatch(/more rows than this page could read/));
+    expect(text("source-tag")).toBe("Sample data");
+    expect(calls).toHaveLength(2 + 20); // it stops asking after twenty further pages
+  });
+
+  /* From a review note on the repository: an answer still on its way at sign-out must not come back. */
+  it("stays signed out when an answer arrives after Sign out", async () => {
+    fakeGoogle();
+    let answerLate: () => void = () => {};
+    const calls = fakeBigQuery((call, n) => {
+      if (n <= 2) return workingExport("USD")(call);
+      return new Promise((resolve) => (answerLate = () => resolve(workingExport("USD")(call))));
+    });
+    remember({ project: PROJECT, client: CLIENT });
+    render(<App />);
+
+    press();
+    await live();
+    press(); // Refresh: its first query stays unanswered
+    await waitFor(() => expect(calls).toHaveLength(3));
+    fireEvent.click(element("signout-btn"));
+    expect(text("source-tag")).toBe("Sample data");
+
+    answerLate();
+    await new Promise((done) => setTimeout(done, 50));
+    expect(text("source-tag")).toBe("Sample data");
+    expect(message()).toBe("Signed out. Back on sample data.");
+    expect(remembered().live).toBe(false);
+    expect(liveButton().disabled).toBe(false);
   });
 
   it("shows an export that has no costs yet", async () => {

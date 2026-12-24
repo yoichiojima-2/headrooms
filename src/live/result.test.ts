@@ -62,3 +62,12 @@ describe("queries", () => {
     expect(costQuery(where, "gcp_billing_export_v1_ABC")).toContain("FROM `demo-proj-123.billing_export.gcp_billing_export_v1_ABC`");
   });
 });
+
+describe("an answer with rows missing", () => {
+  it("is refused rather than added up", () => {
+    const some = { jobComplete: true, schema: { fields: [{ name: "n" }] }, rows: [cell("1")] };
+    expect(() => readRows({ ...some, pageToken: "more" })).toThrowError(expect.objectContaining({ kind: "incomplete" }));
+    expect(() => readRows({ ...some, totalRows: "2" })).toThrowError(expect.objectContaining({ kind: "incomplete" }));
+    expect(readRows({ ...some, totalRows: "1" })).toHaveLength(1);
+  });
+});

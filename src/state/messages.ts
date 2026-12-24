@@ -12,6 +12,7 @@ const LIVE: Partial<Record<LiveErrorKind, string>> = {
     "The data set is there, but the export hasn't written its table yet. Google says the first data can take a few hours.",
   slow: "BigQuery is still working on it. Try again in a moment.",
   unreadable: "BigQuery answered in a form this page couldn't read.",
+  incomplete: "The billing export has more rows than this page could read in one go, so the numbers on screen were left as they were.",
   signed_out: "Google has signed this page out. Press the button to sign in again.",
   scope: "Google didn't give this page permission to read BigQuery. Sign in again and allow it.",
   api_off: "The BigQuery API is switched off in that project. Enable it in Google Cloud, then try again.",

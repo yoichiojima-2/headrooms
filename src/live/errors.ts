@@ -8,6 +8,7 @@ export type LiveErrorKind =
   /* the answer */
   | "slow"
   | "unreadable"
+  | "incomplete"
   /* inside Claude */
   | "no_connector"
   | "connector"

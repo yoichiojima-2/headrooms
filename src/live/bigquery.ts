@@ -19,7 +19,11 @@ export async function loadWithToken(where: ExportLocation, token: string): Promi
   }
 }
 
-/** One query, with any further pages of rows gathered into the first answer. */
+/**
+ * One query, with any further pages of rows gathered into the first answer.
+ * If rows are still left after MAX_PAGES, the answer keeps its pageToken, and
+ * readRows refuses it as incomplete.
+ */
 async function query(projectId: string, token: string, sql: string): Promise<QueryResult> {
   const first = await call(projectId, token, "POST", "/queries", {
     query: sql,
@@ -37,6 +41,7 @@ async function query(projectId: string, token: string, sql: string): Promise<Que
     page = await call(projectId, token, "GET", `/queries/${encodeURIComponent(job.jobId)}?${params}`);
     first.rows = [...(first.rows ?? []), ...(page.rows ?? [])];
   }
+  first.pageToken = page.pageToken;
   return first;
 }
 

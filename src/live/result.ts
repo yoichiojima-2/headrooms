@@ -9,6 +9,8 @@ export interface QueryResult {
   jobComplete?: boolean;
   schema?: { fields?: { name: string }[] };
   rows?: { f?: ({ v: unknown } | null)[] }[];
+  totalRows?: string | number;
+  /** Set when there are more rows than this answer holds. */
   pageToken?: string;
   jobReference?: { jobId?: string; location?: string };
 }
@@ -28,8 +30,10 @@ export function readRows(payload: unknown): ResultRow[] {
   }
   if (!result || typeof result !== "object") throw new LiveError("unreadable");
 
-  const { jobComplete, schema, rows } = result as QueryResult;
+  const { jobComplete, schema, rows, totalRows, pageToken } = result as QueryResult;
   if (jobComplete === false) throw new LiveError("slow");
+  /* Part of a month would add up to a wrong total that looks right. Refuse it instead. */
+  if (pageToken || Number(totalRows) > (rows?.length ?? 0)) throw new LiveError("incomplete");
 
   const names = schema?.fields?.map((field) => field.name) ?? [];
   return (rows ?? []).map((row) => {

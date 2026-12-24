@@ -21,6 +21,7 @@ export const tableAnswer = () => ({
 /** BigQuery's answer to the cost query: 13.75 spent this month, in the given currency. */
 export const costAnswer = (currency: string, extra: object = {}) => ({
   jobComplete: true,
+  totalRows: "3",
   schema: { fields: COST_FIELDS },
   rows: [
     cell("cur", "2026-12-20", "Cloud Run", "demo-a", currency, "9.5"),
@@ -32,7 +33,7 @@ export const costAnswer = (currency: string, extra: object = {}) => ({
 });
 
 export const emptyCostAnswer = () => ({ jobComplete: true, schema: { fields: COST_FIELDS }, totalRows: "0" });
-export const oneMoreRow = (currency: string) => ({ jobComplete: true, rows: [cell("cur", "2026-12-23", "BigQuery", "demo-c", currency, "300")] });
+export const oneMoreRow = (currency: string) => ({ jobComplete: true, totalRows: "4", rows: [cell("cur", "2026-12-23", "BigQuery", "demo-c", currency, "300")] });
 
 export const isTableQuery = (sql: string) => sql.includes("INFORMATION_SCHEMA");
 
@@ -123,7 +124,7 @@ export const workingExport = (currency: string) => (call: ApiCall) =>
   ok(isTableQuery(call.body?.query ?? "") ? tableAnswer() : costAnswer(currency));
 
 /** Replaces fetch. `reply` decides what BigQuery says to each call. */
-export function fakeBigQuery(reply: (call: ApiCall, n: number) => ApiReply) {
+export function fakeBigQuery(reply: (call: ApiCall, n: number) => ApiReply | Promise<ApiReply>) {
   const calls: ApiCall[] = [];
   vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
     const call: ApiCall = {
@@ -133,7 +134,7 @@ export function fakeBigQuery(reply: (call: ApiCall, n: number) => ApiReply) {
       body: init.body ? JSON.parse(String(init.body)) : null,
     };
     calls.push(call);
-    const answer = reply(call, calls.length);
+    const answer = await reply(call, calls.length);
     if (answer === "network down") throw new TypeError("Failed to fetch");
     return { ok: answer.status >= 200 && answer.status < 300, status: answer.status, json: async () => answer.body };
   });
