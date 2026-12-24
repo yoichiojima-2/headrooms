@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Headroom for Google Cloud</title>
-<meta name="claude:search" content="Headroom is a phone-first cloud cost monitor showing this month's Google Cloud spend against a monthly budget. A soft rounded colour field fills with pastel bands, one per service or project, and the pale space above is the budget left. Below it are small daily bars, a month-end forecast and a cost breakdown. Drag across the days to read one, and move the budget to see the field change. A calm budget tracker and spend dashboard, on sample data until a billing export is connected, then live through the viewer's own BigQuery connection.">
+<meta name="claude:search" content="Headroom is a phone-first cloud cost monitor showing this month's Google Cloud spend against a monthly budget. A soft rounded colour field fills with pastel bands, one per service or project, and the pale space above is the budget left. Below it are small daily bars, a month-end forecast and a cost breakdown. Drag across the days to read one, and move the budget to see the field change. A calm budget tracker and spend dashboard, on sample data until a billing export is connected, then live with the viewer's own Google sign-in.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Outfit:wght@300&display=swap" rel="stylesheet">
@@ -72,7 +72,15 @@
         <label for="project-id">Google Cloud project that holds the billing export</label>
         <input type="text" id="project-id" autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="project-id">
       </div>
-      <button type="button" class="live-btn" id="live-btn">Load real spend</button>
+      <div class="project" id="client-row" hidden>
+        <label for="client-id">OAuth client ID for this site</label>
+        <input type="text" id="client-id" autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="000000-xxxx.apps.googleusercontent.com">
+        <p class="hint">Both stay on this device only. <a id="setup-link" href="#" target="_blank" rel="noopener">Where to get them</a></p>
+      </div>
+      <div class="live-row">
+        <button type="button" class="live-btn" id="live-btn">Load real spend</button>
+        <button type="button" class="quiet-btn" id="signout-btn" hidden>Sign out</button>
+      </div>
       <p class="live-msg" id="live-msg" aria-live="polite"></p>
     </div>
   </footer>
@@ -82,6 +90,7 @@
 <script src="data.js"></script>
 <script src="field.js"></script>
 <script src="live.js"></script>
+<script src="auth.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -16,8 +16,10 @@
     bands: ["var(--b1)", "var(--b2)", "var(--b3)", "var(--b4)", "var(--b5)", "var(--b6)"]
   };
 
-  var state = { budget: 12000, groupBy: "service", live: false, cur: "JPY", project: "" };
+  var state = { budget: 12000, budgets: {}, groupBy: "service", live: false, cur: "JPY", liveCur: "", project: "", client: "" };
   var PROJECT_ID = /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/;
+  var CLIENT_ID = /^[0-9]{6,}-[0-9a-z]{8,}\.apps\.googleusercontent\.com$/;
+  var SAMPLE_BUDGET = 12000;
   var askedProject = false;
   var month = H.sampleMonth(new Date());
   var summary = null;
@@ -61,7 +63,15 @@
       if (typeof s.budget === "number" && s.budget > 0 && s.budget < 1e9) state.budget = s.budget;
       if (s.live === true) state.live = true;
       if (typeof s.cur === "string" && /^[A-Z]{3}$/.test(s.cur)) state.cur = s.cur;
+      if (typeof s.liveCur === "string" && /^[A-Z]{3}$/.test(s.liveCur)) state.liveCur = s.liveCur;
       if (typeof s.project === "string" && PROJECT_ID.test(s.project)) state.project = s.project;
+      if (typeof s.client === "string" && CLIENT_ID.test(s.client)) state.client = s.client;
+      if (s.budgets && typeof s.budgets === "object") {
+        Object.keys(s.budgets).forEach(function (cur) {
+          var b = s.budgets[cur];
+          if (/^[A-Z]{3}$/.test(cur) && typeof b === "number" && b > 0 && b < 1e9) state.budgets[cur] = b;
+        });
+      }
       if (s.groupBy === "service" || s.groupBy === "project") state.groupBy = s.groupBy;
     });
   }
@@ -269,14 +279,40 @@
     return Math.ceil(x / (mag / 2) - 1e-9) * (mag / 2);
   }
 
+  /* One budget per currency: the sample month is in yen, a real account may not be.
+     Call after the month on screen changes. */
+  function switchBudget() {
+    if (state.cur === month.currency) return;
+    state.budgets[state.cur] = state.budget;
+    state.cur = month.currency;
+    state.budget = state.budgets[state.cur] ||
+      (month.sample ? SAMPLE_BUDGET : roundUp(H.summarize(month, "service", 1).forecast * 1.25));
+  }
+
   /* ---------- real spend ---------- */
   var LIVE_COPY = {
     not_set_up: "Real spend isn't set up for this page yet.",
-    no_connector: "Real spend can't load here. For now it is read only when the page is opened inside Claude, signed in as yourself.",
-    no_dataset: "BigQuery couldn't find the billing export data set yet. Once the export is switched on in Google Cloud, try again.",
+    no_connector: "Real spend can't load in this view of the page.",
+    no_dataset: "BigQuery couldn't find the billing export data set in that project. Check the project ID, and that the export is switched on in Google Cloud.",
     no_table: "The data set is there, but the export hasn't written its table yet. Google says the first data can take a few hours.",
     slow: "BigQuery is still working on it. Try again in a moment.",
-    unreadable: "BigQuery answered in a form this page couldn't read."
+    unreadable: "BigQuery answered in a form this page couldn't read.",
+    signed_out: "Google has signed this page out. Press the button to sign in again.",
+    scope: "Google didn't give this page permission to read BigQuery. Sign in again and allow it.",
+    api_off: "The BigQuery API is switched off in that project. Enable it in Google Cloud, then try again.",
+    no_billing: "That project has no billing account linked, so BigQuery won't run queries in it.",
+    denied: "That Google account isn't allowed to read the billing export in this project. Check that you picked the right account, and that it can run BigQuery queries there.",
+    busy: "BigQuery is busy just now. Try again in a moment.",
+    rejected: "BigQuery didn't accept the request.",
+    network: "Google couldn't be reached. Check the connection and try again."
+  };
+  var SIGN_IN_COPY = {
+    library: "Google's sign-in couldn't load. Check the connection or any content blocker, then try again.",
+    popup_blocked: "The browser blocked Google's sign-in window. Press the button again, or allow pop-ups for this site.",
+    popup_closed: "The Google window closed before sign-in finished. If it showed an error, check the client ID and that this site's address is listed as an authorised origin for it.",
+    refused: "Sign-in was cancelled, so nothing was read.",
+    unticked: "You're signed in, but the box that lets this page read BigQuery wasn't ticked. Sign in again and tick it.",
+    google: "Google didn't complete the sign-in. Try again."
   };
   var CONNECTOR_COPY = {
     needs_reauth: "The BigQuery connection has signed out. Reconnect Google Cloud BigQuery in Claude's settings, then try again.",
@@ -298,54 +334,130 @@
     return state.project || (H.config && H.config.projectId) || "";
   }
 
-  /* Real spend needs the BigQuery connection that only exists inside Claude. */
+  /* Inside Claude, real spend comes through the viewer's BigQuery connection.
+     Anywhere else (the public site), the viewer signs in to Google instead. */
   function canLive() {
     return !!(window.claude && typeof window.claude.use === "function");
   }
 
   function setSourceUi() {
     var live = !month.sample;
-    $("live-box").hidden = !canLive();
-    if (!canLive()) {
-      $("foot-source").textContent = "These numbers are made up. This public copy always shows sample data. Real spend is read only in the private page inside Claude.";
-      return;
-    }
-    $("project-row").hidden = live || (!projectId() && !askedProject);
+    var web = !canLive();
+    var known = projectId() || (web && state.client);
+    var setup = !live && (askedProject || !!known);
+    $("project-row").hidden = !setup;
+    $("client-row").hidden = !setup || !web;
+    $("signout-btn").hidden = !(web && live);
     if (!$("project-id").value && projectId()) $("project-id").value = projectId();
+    if (!$("client-id").value && state.client) $("client-id").value = state.client;
+    if (H.config.setupUrl) $("setup-link").href = H.config.setupUrl;
     $("source-tag").textContent = live ? "Live" : "Sample data";
     $("source-tag").setAttribute("data-live", String(live));
-    $("live-btn").textContent = live ? "Refresh" : "Load real spend";
+    $("live-btn").textContent = live ? "Refresh" : web ? "Sign in to Google Cloud" : "Load real spend";
     var foot = $("foot-source");
     if (live) {
       var at = new Date(month.loadedAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
       foot.textContent = "Read from your billing export at " + at + ", net of credits. Days follow Google's billing clock (US Pacific), and the newest costs can lag by a day.";
+    } else if (web) {
+      foot.textContent = "These numbers are made up. Sign in to see your own spend, read from your billing export. Your numbers go from Google to this browser and nowhere else.";
     } else {
       foot.textContent = "These numbers are made up for the preview. Real spend replaces them once a billing export is connected.";
     }
   }
 
-  function loadLive(quiet) {
+  /* With a token: BigQuery's own API (the public site). Without: the connector in Claude. */
+  function loadLive(quiet, token) {
     var btn = $("live-btn"), msg = $("live-msg");
     btn.disabled = true;
     msg.textContent = quiet ? "" : "Reading your billing export\u2026";
     var cfg = { projectId: projectId(), datasetId: H.config.datasetId, server: H.config.server };
-    return H.live.load(cfg).then(function (next) {
+    var job = token ? H.live.loadWithToken(cfg, token) : H.live.load(cfg);
+    return job.then(function (next) {
+      /* An export with no rows yet names no currency. Keep the one last seen
+         (or the one on screen), so a saved budget is never replaced by a guess. */
+      if (next.currency) state.liveCur = next.currency;
+      else next.currency = state.liveCur || state.cur;
       setMonth(next);
       state.live = true;
-      if (state.cur !== month.currency) {
-        state.cur = month.currency;
-        state.budget = roundUp(H.summarize(month, "service", 1).forecast * 1.25);
-      }
+      switchBudget();
       save();
       tuneSlider();
       draw();
       setSourceUi();
       msg.textContent = next.empty ? "Connected. The export has no costs for this month yet." : "";
     }).catch(function (err) {
+      if (err && err.kind === "signed_out") H.google.forget();
       var text = LIVE_COPY[err && err.kind] || CONNECTOR_COPY[err && err.code] || "BigQuery couldn't be read just now. Try again in a moment.";
       msg.textContent = quiet && month.sample ? "Showing sample data. " + text : text;
       setSourceUi();
     }).then(function () { btn.disabled = false; });
+  }
+
+  /* The button under the page: load, refresh, or sign in first. */
+  function pressLive() {
+    var web = !canLive();
+    var msg = $("live-msg");
+    var typed = $("project-id").value.trim();
+    if (typed) {
+      if (!PROJECT_ID.test(typed)) {
+        msg.textContent = "That doesn't look like a project ID. It is the lowercase ID with hyphens, not the project's display name.";
+        return;
+      }
+      state.project = typed;
+      save();
+    }
+    var client = web ? $("client-id").value.trim() : "";
+    if (client) {
+      if (!CLIENT_ID.test(client)) {
+        msg.textContent = "That doesn't look like an OAuth client ID. It ends in .apps.googleusercontent.com.";
+        return;
+      }
+      state.client = client;
+      save();
+    }
+    if (!projectId() || (web && !state.client)) {
+      askedProject = true;
+      setSourceUi();
+      (projectId() ? $("client-id") : $("project-id")).focus();
+      msg.textContent = web
+        ? "Enter the project that holds your billing export and the client ID made for this site, then press the button again."
+        : "Enter the ID of the project that holds your billing export, then press the button again.";
+      if (web) H.google.prepare().catch(function () {});
+      return;
+    }
+    if (!web) { loadLive(false); return; }
+    if (!H.google.signedIn()) msg.textContent = "Finish signing in in the Google window.";
+    H.google.signIn(state.client, H.config.scope).then(function (token) {
+      return loadLive(false, token);
+    }, function (err) {
+      if (err && err.kind === "replaced") return;
+      msg.textContent = SIGN_IN_COPY[err && err.kind] || SIGN_IN_COPY.google;
+    });
+  }
+
+  function signOut() {
+    H.google.signOut();
+    state.live = false;
+    setMonth(H.sampleMonth(new Date()));
+    switchBudget();
+    save();
+    tuneSlider();
+    draw();
+    setSourceUi();
+    $("live-msg").textContent = "Signed out. Back on sample data.";
+  }
+
+  /* On opening: pick real spend back up where that is possible without a press. */
+  function resume() {
+    setSourceUi();
+    if (canLive()) {
+      if (state.live && month.sample) loadLive(true);
+      return;
+    }
+    if (state.client) H.google.prepare().catch(function () {});
+    if (state.live && month.sample && !$("live-msg").textContent) {
+      $("live-msg").textContent = "Showing sample data. Sign in to load your spend again.";
+    }
   }
 
   /* ---------- everything ---------- */
@@ -360,6 +472,7 @@
 
   function start(fromHot) {
     restore(fromHot);
+    switchBudget();
     tuneSlider();
     setSourceUi();
     $("field").classList.add("first");
@@ -392,29 +505,15 @@
     $("by-service").addEventListener("click", function () { state.groupBy = "service"; draw(); save(); });
     $("by-project").addEventListener("click", function () { state.groupBy = "project"; draw(); save(); });
     wireDays();
-    $("live-btn").addEventListener("click", function () {
-      var typed = $("project-id").value.trim();
-      if (typed) {
-        if (!PROJECT_ID.test(typed)) {
-          $("live-msg").textContent = "That doesn't look like a project ID. It is the lowercase ID with hyphens, not the project's display name.";
-          return;
-        }
-        state.project = typed;
-        save();
-      }
-      if (!projectId()) {
-        askedProject = true;
-        setSourceUi();
-        $("project-id").focus();
-        $("live-msg").textContent = "Enter the ID of the project that holds your billing export, then press the button again.";
-        return;
-      }
-      loadLive(false);
+    $("live-btn").addEventListener("click", pressLive);
+    $("signout-btn").addEventListener("click", signOut);
+    $("client-id").addEventListener("input", function () {
+      if (!canLive() && CLIENT_ID.test(this.value.trim())) H.google.prepare().catch(function () {});
     });
-    if (state.live) loadLive(true);
-    /* The Claude runtime can arrive a moment after this script: look again. */
-    setTimeout(setSourceUi, 1500);
-    setTimeout(setSourceUi, 6000);
+    /* The Claude runtime can arrive a moment after this script, so real spend
+       is picked up after a beat, once it is clear which way in applies. */
+    if (canLive()) resume();
+    else { setTimeout(resume, 1500); setTimeout(setSourceUi, 6000); }
 
     var resizeTimer = null;
     window.addEventListener("resize", function () {

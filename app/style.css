@@ -147,7 +147,7 @@ button { font: inherit; color: inherit; }
   appearance: textfield;
 }
 #budget-num::-webkit-outer-spin-button, #budget-num::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
-.budget-panel .hint, .note { font-size: 12.5px; color: var(--muted); }
+.budget-panel .hint, .project .hint, .note { font-size: 12.5px; color: var(--muted); }
 input[type="range"] {
   -webkit-appearance: none;
   appearance: none;
@@ -285,9 +285,9 @@ h2 { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
 .live-msg { color: var(--ink); font-size: 13.5px; min-height: 1.45em; }
 .project { display: grid; gap: 6px; width: 100%; }
 .project label { font-size: 12px; font-weight: 500; color: var(--muted); }
-#project-id {
+.project input {
   width: 100%;
-  max-width: 22em;
+  max-width: 24em;
   font: inherit;
   font-size: 16px;
   color: var(--ink);
@@ -295,4 +295,19 @@ h2 { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
   border: 1px solid var(--hair);
   border-radius: 12px;
   padding: 9px 12px;
+}
+.project .hint { margin: 0; }
+.project a { color: var(--ink); text-underline-offset: 3px; text-decoration-color: var(--deep); }
+.live-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.quiet-btn {
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13.5px;
+  padding: 10px 4px;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--hair);
 }
