@@ -299,12 +299,14 @@
   }
 
   /* Real spend needs the BigQuery connection that only exists inside Claude. */
-  var canLive = !!(window.claude && typeof window.claude.use === "function");
+  function canLive() {
+    return !!(window.claude && typeof window.claude.use === "function");
+  }
 
   function setSourceUi() {
     var live = !month.sample;
-    if (!canLive) {
-      $("live-box").hidden = true;
+    $("live-box").hidden = !canLive();
+    if (!canLive()) {
       $("foot-source").textContent = "These numbers are made up. This public copy always shows sample data. Real spend is read only in the private page inside Claude.";
       return;
     }
@@ -410,6 +412,9 @@
       loadLive(false);
     });
     if (state.live) loadLive(true);
+    /* The Claude runtime can arrive a moment after this script: look again. */
+    setTimeout(setSourceUi, 1500);
+    setTimeout(setSourceUi, 6000);
 
     var resizeTimer = null;
     window.addEventListener("resize", function () {
