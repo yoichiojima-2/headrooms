@@ -298,8 +298,16 @@
     return state.project || (H.config && H.config.projectId) || "";
   }
 
+  /* Real spend needs the BigQuery connection that only exists inside Claude. */
+  var canLive = !!(window.claude && typeof window.claude.use === "function");
+
   function setSourceUi() {
     var live = !month.sample;
+    if (!canLive) {
+      $("live-box").hidden = true;
+      $("foot-source").textContent = "These numbers are made up. This public copy always shows sample data. Real spend is read only in the private page inside Claude.";
+      return;
+    }
     $("project-row").hidden = live || (!projectId() && !askedProject);
     if (!$("project-id").value && projectId()) $("project-id").value = projectId();
     $("source-tag").textContent = live ? "Live" : "Sample data";
